@@ -5,11 +5,12 @@
 //   Loader API   → escalação, operador e andon
 const { isHorarioValido, minutosAteHorario } = require('../utils/parseHorario');
 const { hojeBR } = require('../utils/tempo');
-const { chaveVoo } = require('../utils/voo');
+const { chaveVoo, chaveCanonica } = require('../utils/voo');
 const ams = require('./amsService');
 const siga = require('./sigaService');
 const flightradar = require('./flightradarService');
 const loader = require('./loaderService');
+const limpeza = require('./limpezaService');
 
 // ─── CACHE EM MEMÓRIA ─────────────────────────────────────────────────────────
 // TTL de 25 s: evita chamadas repetidas em burst (várias abas, reloads).
@@ -33,6 +34,19 @@ function calcLoaderAndon(loader) {
   if (minSLA !== null && minSLA <= 10) return 'AMARELO_PISCANDO';
   if (minSLA !== null && minSLA <= 15) return 'AMARELO';
   if (escalado) return 'AZUL';
+  return 'CINZA';
+}
+
+// ─── STATUS DA LIMPEZA ─────────────────────────────────────────────
+// Concluído → VERDE. Escalado → AZUL. Sem escalação: cinza até 10 min antes do
+// horário, amarelo de 10 a 5 min antes e vermelho nos últimos 5 min (e depois do horário).
+function statusServico(horario, { escalado, concluido } = {}) {
+  if (concluido) return 'VERDE';
+  if (escalado) return 'AZUL';
+  const mins = minutosAteHorario(horario);
+  if (mins === null) return 'CINZA';
+  if (mins <= 5) return 'VERMELHO';
+  if (mins <= 10) return 'AMARELO';
   return 'CINZA';
 }
 
@@ -71,11 +85,12 @@ async function getVoos() {
   }
 
   const hoje = hojeBR();
-  const [malhaR, sigaR, frR, loaderR] = await Promise.allSettled([
+  const [malhaR, sigaR, frR, loaderR, limpezaR] = await Promise.allSettled([
     ams.pernasDoDia(hoje),
     siga.mapaDoDia(hoje),
     flightradar.mapaDoDia(hoje),
     loader.mapaDoDia(hoje),
+    limpeza.mapaDoDia(hoje),
   ]);
 
   // Sem malha não há painel: essa falha sobe como erro
@@ -84,10 +99,12 @@ async function getVoos() {
   if (sigaR.status === 'rejected') console.warn('[getVoos] SIGA indisponível:', sigaR.reason?.message);
   if (frR.status === 'rejected') console.warn('[getVoos] FlightRadar indisponível:', frR.reason?.message);
   if (loaderR.status === 'rejected') console.warn('[getVoos] Loader indisponível:', loaderR.reason?.message);
+  if (limpezaR.status === 'rejected') console.warn('[getVoos] Limpeza indisponível:', limpezaR.reason?.message);
 
   const sigaMap = sigaR.status === 'fulfilled' ? sigaR.value : new Map();
   const frMap = frR.status === 'fulfilled' ? frR.value : new Map();
   const loaderMap = loaderR.status === 'fulfilled' ? loaderR.value : new Map();
+  const limpezaMap = limpezaR.status === 'fulfilled' ? limpezaR.value : new Map();
 
   const pernas = malhaR.value.map(p => ({
     ...p,
@@ -117,6 +134,9 @@ async function getVoos() {
       const lo = loaderMap.get(p.id);
       const loaderStatus = lo ? calcLoaderAndon(lo) : 'CINZA';
 
+      const chaveCan = chaveCanonica(p.data, p.code, p.numero, p.tipoOperacao);
+      const limpezaStatus = statusServico(horario, limpezaMap.get(chaveCan));
+
       return {
         id: p.id,
         tipoOperacao: p.tipoOperacao,
@@ -129,6 +149,7 @@ async function getVoos() {
         tipoSolo: tipoSoloMap.get(p.id) || null,
         servicos: {
           loader: { status: loaderStatus },
+          limpeza: { status: limpezaStatus },
         },
       };
     })

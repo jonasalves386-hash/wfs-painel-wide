@@ -15,3 +15,20 @@ function chaveVoo(data, code, numero, tipo) {
 }
 
 module.exports = { normalizarVoo, chaveVoo };
+
+// A LATAM aparece com prefixos diferentes conforme a fonte (LA, LP, JJ). Para casar
+// limpeza e pushback com a malha, todos viram "LA". Voo só com número também é LATAM.
+const ALIAS_COMPANHIA = { LP: 'LA', JJ: 'LA', '': 'LA' };
+
+function codigoCanonico(code) {
+  const c = String(code || '').trim().toUpperCase();
+  return ALIAS_COMPANHIA[c] ?? c;
+}
+
+// Mesma chave de junção, com a companhia canônica
+function chaveCanonica(data, code, numero, tipo) {
+  return chaveVoo(data, codigoCanonico(code), numero, tipo);
+}
+
+module.exports.codigoCanonico = codigoCanonico;
+module.exports.chaveCanonica = chaveCanonica;

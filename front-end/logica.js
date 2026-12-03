@@ -131,6 +131,11 @@ console.log('VOOS RECEBIDOS FRONT:', apiVoos.length);
         tipoOperacao: String(v.tipoOperacao || 'CHEGADA').trim(),
         tipoSolo:     v.tipoSolo || null,
         loaderStatus: v.servicos?.loader?.status || 'CINZA',
+        svcStatus: {
+          loader:   v.servicos?.loader?.status   || 'CINZA',
+          pushback: v.servicos?.pushback?.status || 'CINZA',
+          limpeza:  v.servicos?.limpeza?.status  || 'CINZA',
+        },
         t: data,
         calco: v.calco || null,
         fonia:        v.servicos?.fonia        ?? { escalado: false, valor: '' },
@@ -265,9 +270,7 @@ function render() {
 
   SERVICES.forEach(svc => {
     const tds = flights.map(f => {
-      const st = svc === 'loader'
-        ? (STATUS[f.loaderStatus] || STATUS.CINZA)
-        : STATUS.CINZA;
+      const st = STATUS[f.svcStatus?.[svc]] || STATUS.CINZA;
       const col = colPending[f.id] ? 'cell-svc col-pending' : 'cell-svc';
       return `<td class="${col}"><div class="chip ${st.cls}">${st.label}</div></td>`;
     }).join('');
