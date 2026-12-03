@@ -1,15 +1,15 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --bg:          #2a2d33;
-  --surface:     #32363e;
-  --surface2:    #3a3e48;
-  --surface3:    #42464f;
-  --border:      #3a3e47;
-  --border2:     #4a4f5a;
+  --bg:          #050506;
+  --surface:     #0b0c0e;
+  --surface2:    #111216;
+  --surface3:    #181a1f;
+  --border:      #1a1c21;
+  --border2:     #262930;
   --text:        #ffffff;
-  --text-muted:  #c0c4d0;
-  --text-dim:    #8890a0;
+  --text-muted:  #b4b9c4;
+  --text-dim:    #6b7280;
   --accent:      #e63946;
   --mono:        'JetBrains Mono', monospace;
   --sans:        'Inter', sans-serif;
@@ -18,9 +18,9 @@
   --red-border:  #cc1a1a;
   --red-text:    #ff4444;
 
-  --gray-bg:     #353840;
-  --gray-border: #42464f;
-  --gray-text:   #a0a8b8;
+  --gray-bg:     #14161a;
+  --gray-border: #262930;
+  --gray-text:   #8b93a1;
 
   --tempo-atrasado: #ff4444;
   --tempo-urgente:  #ff8c00;
@@ -321,8 +321,8 @@ td.cell-svc.col-pending { background: transparent; }
 
 /* CINZA — neutro / aguardando */
 .chip-cinza {
-  background: #3a3e47;
-  color: #5c6372;
+  background: #15171c;
+  color: #4b5160;
 }
 
 /* AZUL — escalado / ok operacional */
