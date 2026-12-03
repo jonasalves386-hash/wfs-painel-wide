@@ -131,10 +131,9 @@ async function getVoos() {
         if (sg.aeroporto) aeroporto = sg.aeroporto;
       }
 
-      const lo = loaderMap.get(p.id);
-      const loaderStatus = lo ? calcLoaderAndon(lo) : 'CINZA';
-
       const chaveCan = chaveCanonica(p.data, p.code, p.numero, p.tipoOperacao);
+      const lo = loaderMap.get(chaveCan);
+      const loaderStatus = lo ? calcLoaderAndon(lo) : 'CINZA';
       const limpezaStatus = statusServico(horario, limpezaMap.get(chaveCan));
 
       return {

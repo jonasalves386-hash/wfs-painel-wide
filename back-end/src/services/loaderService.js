@@ -1,7 +1,7 @@
 // Loader: escalações (loader, operador e horários) da ferramenta de loader.
 // GET {LOADER_API_URL}/escalacoes?data=YYYY-MM-DD com x-api-key (somente servidor).
 // Documentação: api-integracao.md
-const { normalizarVoo, chaveVoo } = require('../utils/voo');
+const { normalizarVoo, chaveCanonica } = require('../utils/voo');
 const { horaValida } = require('../utils/tempo');
 
 // "**" na API significa "não se aplica" na tela: trata como vazio
@@ -22,7 +22,7 @@ async function buscarEscalacoes(dia) {
   return json.voos;
 }
 
-// Mapa chaveVoo → { sla, loader1, operador1, chegadaOp1, loader2, operador2, chegadaOp2 }
+// Mapa chaveCanonica (LATAM sempre como LA) → { sla, loader1, operador1, chegadaOp1, loader2, operador2, chegadaOp2 }
 // escalacoes[0] é o porão 1 (traseiro) e escalacoes[1] é o porão 2 (dianteiro).
 async function mapaDoDia(dia) {
   const voos = await buscarEscalacoes(dia);
@@ -41,7 +41,7 @@ async function mapaDoDia(dia) {
     const p1 = escalacoes[0] || {};
     const p2 = escalacoes[1] || {};
 
-    mapa.set(chaveVoo(data, code, numero, tipo), {
+    mapa.set(chaveCanonica(data, code, numero, tipo), {
       sla: horaValida(v.sla),
       loader1: limpo(p1.loader),
       operador1: limpo(p1.operador),
