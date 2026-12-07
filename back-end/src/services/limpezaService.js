@@ -20,7 +20,14 @@ async function buscarEscalacoes(dia) {
   return json.voos;
 }
 
-// Mapa chaveCanonica → { escalado, encerrado }
+// Mapa com duas chaves por voo, para casar com qualquer companhia:
+//   1. chaveCanonica (data, companhia, número, tipo);
+//   2. chavePrefixo (data, tipo, matrícula da aeronave): usada quando o código da companhia não bate.
+// Valor: { escalado, encerrado }
+function chavePrefixo(data, tipo, prefixo) {
+  return `P|${data}|${tipo}|${String(prefixo || '').trim().toUpperCase()}`;
+}
+
 async function mapaDoDia(dia) {
   const voos = await buscarEscalacoes(dia);
   const mapa = new Map();
@@ -33,12 +40,20 @@ async function mapaDoDia(dia) {
     const data = String(v.data || '').trim();
     if (!numero || !data) continue;
 
-    mapa.set(chaveCanonica(data, code, numero, tipo), {
+    const registro = {
       escalado: v.escalado === true,
       encerrado: ESTADOS_ENCERRADOS.includes(String(v.estado || '').toLowerCase()),
-    });
+    };
+    mapa.set(chaveCanonica(data, code, numero, tipo), registro);
+    if (v.prefixo) mapa.set(chavePrefixo(data, tipo, v.prefixo), registro);
   }
   return mapa;
 }
 
-module.exports = { mapaDoDia };
+// Busca um voo da malha no mapa: pela chave canônica e, se não achar, pela matrícula
+function buscar(mapa, perna) {
+  return mapa.get(chaveCanonica(perna.data, perna.code, perna.numero, perna.tipoOperacao))
+    ?? (perna.registro ? mapa.get(chavePrefixo(perna.data, perna.tipoOperacao, perna.registro)) : undefined);
+}
+
+module.exports = { mapaDoDia, buscar };

@@ -134,7 +134,7 @@ async function getVoos() {
       const chaveCan = chaveCanonica(p.data, p.code, p.numero, p.tipoOperacao);
       const lo = loaderMap.get(chaveCan);
       const loaderStatus = lo ? calcLoaderAndon(lo) : 'CINZA';
-      const limpezaStatus = statusServico(horario, limpezaMap.get(chaveCan));
+      const limpezaStatus = statusServico(horario, limpeza.buscar(limpezaMap, p));
 
       return {
         id: p.id,
