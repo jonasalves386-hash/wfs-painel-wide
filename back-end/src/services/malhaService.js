@@ -3,6 +3,8 @@
 //   FlightRadar  → ETA das chegadas
 //   SIGA         → ETD das saídas e cancelamento por perna
 //   Loader API   → escalação, operador e andon
+//   Limpeza API  → escalação da líder
+//   QTU-QTA API  → caminhões de QTU e QTA
 const { isHorarioValido, minutosAteHorario } = require('../utils/parseHorario');
 const { hojeBR } = require('../utils/tempo');
 const { chaveVoo, chaveCanonica } = require('../utils/voo');
@@ -11,6 +13,7 @@ const siga = require('./sigaService');
 const flightradar = require('./flightradarService');
 const loader = require('./loaderService');
 const limpeza = require('./limpezaService');
+const qtuqta = require('./qtuqtaService');
 
 // ─── CACHE EM MEMÓRIA ─────────────────────────────────────────────────────────
 // TTL de 25 s: evita chamadas repetidas em burst (várias abas, reloads).
@@ -50,6 +53,22 @@ function statusServico(horario, { escalado, concluido } = {}) {
   return 'CINZA';
 }
 
+// ─── STATUS DO QTU / QTA ──────────────────────────────────────────
+// Concluído → VERDE. Escalado ou em andamento → AZUL. O caminhão atende entre o calço e a
+// saída, então a CHEGADA sem escala fica cinza. Na SAÍDA sem escala: amarelo a 30 min do
+// horário e vermelho a 15 min (SLA do QTU-QTA: iniciar até 15 min antes do STD).
+function statusQtuQta(horario, tipoOperacao, s) {
+  if (!s) return 'CINZA';
+  if (s.concluido) return 'VERDE';
+  if (s.escalado) return 'AZUL';
+  if (tipoOperacao !== 'SAIDA') return 'CINZA';
+  const mins = minutosAteHorario(horario);
+  if (mins === null) return 'CINZA';
+  if (mins <= 15) return 'VERMELHO';
+  if (mins <= 30) return 'AMARELO';
+  return 'CINZA';
+}
+
 // ─── TIPO DE SOLO ─────────────────────────────────────────────────────────────
 // A malha do AMS traz chegada e saída em registros separados. O par é a saída
 // da mesma aeronave (mesmo prefixo) com a menor diferença positiva, até 12 h.
@@ -85,12 +104,13 @@ async function getVoos() {
   }
 
   const hoje = hojeBR();
-  const [malhaR, sigaR, frR, loaderR, limpezaR] = await Promise.allSettled([
+  const [malhaR, sigaR, frR, loaderR, limpezaR, qtuqtaR] = await Promise.allSettled([
     ams.pernasDoDia(hoje),
     siga.mapaDoDia(hoje),
     flightradar.mapaDoDia(hoje),
     loader.mapaDoDia(hoje),
     limpeza.mapaDoDia(hoje),
+    qtuqta.mapaDoDia(hoje),
   ]);
 
   // Sem malha não há painel: essa falha sobe como erro
@@ -100,11 +120,13 @@ async function getVoos() {
   if (frR.status === 'rejected') console.warn('[getVoos] FlightRadar indisponível:', frR.reason?.message);
   if (loaderR.status === 'rejected') console.warn('[getVoos] Loader indisponível:', loaderR.reason?.message);
   if (limpezaR.status === 'rejected') console.warn('[getVoos] Limpeza indisponível:', limpezaR.reason?.message);
+  if (qtuqtaR.status === 'rejected') console.warn('[getVoos] QTU-QTA indisponível:', qtuqtaR.reason?.message);
 
   const sigaMap = sigaR.status === 'fulfilled' ? sigaR.value : new Map();
   const frMap = frR.status === 'fulfilled' ? frR.value : new Map();
   const loaderMap = loaderR.status === 'fulfilled' ? loaderR.value : new Map();
   const limpezaMap = limpezaR.status === 'fulfilled' ? limpezaR.value : new Map();
+  const qtuqtaMap = qtuqtaR.status === 'fulfilled' ? qtuqtaR.value : new Map();
 
   const pernas = malhaR.value.map(p => ({
     ...p,
@@ -135,6 +157,7 @@ async function getVoos() {
       const lo = loaderMap.get(chaveCan);
       const loaderStatus = lo ? calcLoaderAndon(lo) : 'CINZA';
       const limpezaStatus = statusServico(horario, limpeza.buscar(limpezaMap, p));
+      const qq = qtuqta.buscar(qtuqtaMap, p);
 
       return {
         id: p.id,
@@ -149,6 +172,8 @@ async function getVoos() {
         servicos: {
           loader: { status: loaderStatus },
           limpeza: { status: limpezaStatus },
+          qtu: { status: statusQtuQta(horario, p.tipoOperacao, qq?.qtu), operador: qq?.qtu?.operador || null },
+          qta: { status: statusQtuQta(horario, p.tipoOperacao, qq?.qta), operador: qq?.qta?.operador || null },
         },
       };
     })
@@ -179,4 +204,4 @@ async function getVoos() {
   return voos;
 }
 
-module.exports = { getVoos };
+module.exports = { getVoos, statusQtuQta };

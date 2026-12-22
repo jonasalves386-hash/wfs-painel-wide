@@ -135,6 +135,8 @@ console.log('VOOS RECEBIDOS FRONT:', apiVoos.length);
           loader:   v.servicos?.loader?.status   || 'CINZA',
           pushback: v.servicos?.pushback?.status || 'CINZA',
           limpeza:  v.servicos?.limpeza?.status  || 'CINZA',
+          qtu:      v.servicos?.qtu?.status      || 'CINZA',
+          qta:      v.servicos?.qta?.status      || 'CINZA',
         },
         t: data,
         calco: v.calco || null,
