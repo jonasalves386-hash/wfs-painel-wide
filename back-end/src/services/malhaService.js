@@ -41,11 +41,11 @@ function calcLoaderAndon(loader) {
 }
 
 // ─── STATUS DA LIMPEZA ─────────────────────────────────────────────
-// Concluído → VERDE. Escalado → AZUL. Sem escalação: cinza até 10 min antes do
-// horário, amarelo de 10 a 5 min antes e vermelho nos últimos 5 min (e depois do horário).
-function statusServico(horario, { escalado, concluido } = {}) {
-  if (concluido) return 'VERDE';
-  if (escalado) return 'AZUL';
+// Líder aceitou o voo no app (escalado da API da LIMPEZA: aceito, despachado, encerrado…) → VERDE.
+// Sem aceite: cinza até 10 min antes do horário, amarelo de 10 a 5 min antes e vermelho
+// nos últimos 5 min (e depois do horário).
+function statusServico(horario, { escalado } = {}) {
+  if (escalado) return 'VERDE';
   const mins = minutosAteHorario(horario);
   if (mins === null) return 'CINZA';
   if (mins <= 5) return 'VERMELHO';
@@ -204,4 +204,4 @@ async function getVoos() {
   return voos;
 }
 
-module.exports = { getVoos, statusQtuQta };
+module.exports = { getVoos, statusQtuQta, statusServico };
